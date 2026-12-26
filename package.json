@@ -1,0 +1,47 @@
+{
+	"name": "omp-fork-points",
+	"version": "0.1.0",
+	"description": "Fork buttons in Tern for the follow-ups a reply proposes",
+	"type": "module",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/oh-my-omp/omp-fork-points.git"
+	},
+	"files": [
+		"index.ts",
+		"src",
+		"omomp-shared",
+		"CHANGELOG.md"
+	],
+	"omomp": {
+		"changelog": "CHANGELOG.md"
+	},
+	"omp": {
+		"extensions": [
+			"./index.ts"
+		]
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"lint": "biome check .",
+		"check": "bun run lint && bun run typecheck",
+		"format": "biome check --write .",
+		"test": "bun test"
+	},
+	"peerDependencies": {
+		"@oh-my-pi/omptype": "*",
+		"@oh-my-pi/pi-agent-core": "*",
+		"@oh-my-pi/pi-coding-agent": "*",
+		"@oh-my-pi/pi-tui": "*"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "latest",
+		"@oh-my-pi/omptype": "latest",
+		"@oh-my-pi/pi-agent-core": "latest",
+		"@oh-my-pi/pi-coding-agent": "latest",
+		"@oh-my-pi/pi-tui": "latest",
+		"@types/bun": "latest",
+		"typescript": "latest"
+	}
+}
