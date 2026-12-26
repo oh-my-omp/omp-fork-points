@@ -61,6 +61,9 @@ export default function ompForkPoints(pi: ExtensionAPI): void {
 	pi.on("session_start", (_event, ctx) => {
 		if (ctx.agent.kind === "main") main = ctx;
 	});
+	pi.on("session_switch", (_event, ctx) => {
+		if (ctx.agent.kind === "main") main = ctx;
+	});
 	pi.on("turn_start", () => {
 		deltas.turnStarted();
 	});

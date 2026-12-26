@@ -37,5 +37,5 @@
 ## 安装
 
 ```sh
-omp plugin install "git+https://github.com/oh-my-omp/omp-fork-points.git#release"
+omp plugin install https://github.com/oh-my-omp/omp-fork-points#release
 ```

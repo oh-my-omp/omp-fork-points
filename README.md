@@ -37,5 +37,5 @@ The fork works in the same directory as the original session, so edits made by b
 ## Install
 
 ```sh
-omp plugin install "git+https://github.com/oh-my-omp/omp-fork-points.git#release"
+omp plugin install https://github.com/oh-my-omp/omp-fork-points#release
 ```
