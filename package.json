@@ -12,6 +12,8 @@
 		"index.ts",
 		"src",
 		"omomp-shared",
+		"README.md",
+		"README.zh-CN.md",
 		"CHANGELOG.md"
 	],
 	"omomp": {
