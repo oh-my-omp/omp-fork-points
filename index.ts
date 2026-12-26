@@ -1,7 +1,7 @@
 import { z } from "@oh-my-pi/omptype/zod";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import type { SessionEntry } from "@oh-my-pi/pi-coding-agent/session/session-entries";
-import { nativeRendering } from "@oh-my-pi/pi-tui";
+import { jsx, nativeRendering } from "@oh-my-pi/pi-tui";
 import { createDeltaStream, type Delta } from "./omomp-shared/context-delta.ts";
 import { tr } from "./omomp-shared/i18n.ts";
 import { GUIDANCE } from "./src/guidance.ts";
@@ -54,7 +54,7 @@ export default function ompForkPoints(pi: ExtensionAPI): void {
 
 	pi.registerMessageRenderer(ROW_TYPE, (message) => {
 		const details = detailsSchema.safeParse(message.details);
-		if (!details.success || !nativeRendering()) return [];
+		if (!details.success || !nativeRendering()) return jsx("col", { hidden: true });
 		return forkList(details.data.items, (direction) => void fork(details.data.entryId, direction));
 	});
 
