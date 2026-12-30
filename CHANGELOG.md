@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-31
+
 ### Changed
 
 - Fork buttons now sit on the follow-ups inside the reply instead of on a second copy of the list below it

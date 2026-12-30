@@ -1,6 +1,6 @@
 {
 	"name": "omp-fork-points",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "Fork buttons in Tern for the follow-ups a reply proposes",
 	"type": "module",
 	"license": "MIT",
