@@ -3,7 +3,8 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { defineUiE2eSuite, type TernMatchedElement, type TernScreen, type TuiScreen, type TuiTextMatch } from "../omomp-shared/ui-e2e.ts";
 
-const SURFACE = { kind: "message-renderer", file: "index.ts", name: "omp-fork-points" } as const;
+const OLD_ROWS = { kind: "message-renderer", file: "index.ts", name: "omp-fork-points" } as const;
+const RELAY = { kind: "widget", file: "index.ts", name: "omp-fork-points" } as const;
 const SESSION_FILE = "fork-points-replay.jsonl";
 const REPLY_HEAD = "Implemented the parser change.";
 const FOLLOW_UP_1 = "Add a regression test for empty input";
@@ -29,17 +30,15 @@ async function ternText(screen: TernScreen, selector: string, text: string): Pro
 	return found;
 }
 
-async function assertTernForkList(screen: TernScreen): Promise<void> {
-	const list = (await screen.dump('[data-role="omp-fork-points.list"]'))[0];
-	assert.ok(list?.visible && list.rect[2] > 0 && list.rect[3] > 0, "fork button list is not visible in Tern");
-	const firstItem = await ternText(screen, '[data-role="omp-fork-points.item"] *', FOLLOW_UP_1);
-	const secondItem = await ternText(screen, '[data-role="omp-fork-points.item"] *', FOLLOW_UP_2);
-	assert.ok(firstItem.computed.rect[1] < secondItem.computed.rect[1], "fork items are not stacked in order");
-	const buttons = (await screen.tree('[data-role="omp-fork-points.fork"]')).filter((node) => node.text.includes("Fork"));
-	assert.equal(buttons.length, 2, `expected 2 Fork buttons in Tern, found ${buttons.length}`);
-	for (const button of buttons) {
-		assert.ok(button.rect[2] > 0 && button.rect[3] > 0, `Fork button has empty rect ${JSON.stringify(button.rect)}`);
+async function assertFollowUpsOnce(screen: TernScreen): Promise<void> {
+	const first = await ternText(screen, ".sf-md li", FOLLOW_UP_1);
+	const second = await ternText(screen, ".sf-md li", FOLLOW_UP_2);
+	assert.ok(first.computed.rect[1] < second.computed.rect[1], "follow-ups are not stacked in order");
+	for (const text of [FOLLOW_UP_1, FOLLOW_UP_2]) {
+		const shown = (await screen.tree(".sf-md li")).filter((node) => node.text.includes(text));
+		assert.equal(shown.length, 1, `${JSON.stringify(text)} is shown ${shown.length} times in Tern`);
 	}
+	assert.equal((await screen.tree('[data-role="omp-fork-points.list"]')).length, 0, "a second follow-up list is shown in Tern");
 }
 
 function replaySession(cwd: string): string {
@@ -95,8 +94,8 @@ function replaySession(cwd: string): string {
 export default defineUiE2eSuite({
 	scenarios: [
 		{
-			id: "fork-buttons-in-tern",
-			covers: [SURFACE],
+			id: "follow-ups-in-tern",
+			covers: [RELAY],
 			backends: ["tern"],
 			env: { TERN_PANE: "1", TERN_EXE: "/bin/echo", TERN_PANE_SOCKET: "/tmp/tern-e2e.sock" },
 			provider: { kind: "by-model", turns: { main: [{ text: MARKED_REPLY }] } },
@@ -106,9 +105,8 @@ export default defineUiE2eSuite({
 				{ kind: "expect-text", text: REPLY_HEAD },
 				{ kind: "expect-text", text: FOLLOW_UP_1 },
 				{ kind: "expect-text", text: FOLLOW_UP_2 },
-				{ kind: "expect-text", text: "Fork" },
 			],
-			activationMarkers: [REPLY_HEAD, FOLLOW_UP_1, FOLLOW_UP_2, "Fork"],
+			activationMarkers: [REPLY_HEAD, FOLLOW_UP_1, FOLLOW_UP_2],
 			assertCommon({ requests }) {
 				assert.equal(requests.length, 1, `expected 1 model request, got ${requests.length}`);
 				const body = requests[0]?.body ?? "";
@@ -116,12 +114,12 @@ export default defineUiE2eSuite({
 				assert.ok(body.includes("<!-- fork -->"), "fork marker instructions were not sent to the model in Tern");
 			},
 			async assertTern({ screen }) {
-				await assertTernForkList(screen);
+				await assertFollowUpsOnce(screen);
 			},
 		},
 		{
-			id: "fork-buttons-replay",
-			covers: [SURFACE],
+			id: "old-button-rows-replay",
+			covers: [OLD_ROWS],
 			session: { kind: "resume", file: SESSION_FILE },
 			async fixture(context) {
 				await writeFile(path.join(context.cwd, SESSION_FILE), replaySession(context.cwd));
@@ -147,8 +145,17 @@ export default defineUiE2eSuite({
 				assert.equal(screen.findText("Fork").length, 0, `Fork button leaked into plain terminal\n${screen.dumpAnnotated()}`);
 			},
 			async assertTern({ screen }) {
-				await assertTernForkList(screen);
+				await assertFollowUpsOnce(screen);
 			},
+		},
+	],
+	exemptions: [
+		{ ...RELAY, backends: ["tui"], reason: "The relay exists only inside a Tern pane." },
+		{
+			kind: "tern-stylesheet",
+			file: "tern/fork-points.css",
+			name: "fork-points.css",
+			reason: "Headless Tern loads no plugins, so the buttons this sheet styles are never drawn there.",
 		},
 	],
 });

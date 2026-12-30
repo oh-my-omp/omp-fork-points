@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Fork buttons now sit on the follow-ups inside the reply instead of on a second copy of the list below it
+
+### Fixed
+
+- Fixed duplicate and outdated button lists when the model continued after a reply that already proposed follow-ups
+
 ## [0.2.0] - 2026-12-26
 
 ### Added
