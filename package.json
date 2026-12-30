@@ -12,6 +12,7 @@
 		"index.ts",
 		"src",
 		"omomp-shared",
+		"tern",
 		"README.md",
 		"README.zh-CN.md",
 		"CHANGELOG.md"
@@ -35,7 +36,8 @@
 		"@oh-my-pi/omptype": "*",
 		"@oh-my-pi/pi-agent-core": "*",
 		"@oh-my-pi/pi-coding-agent": "*",
-		"@oh-my-pi/pi-tui": "*"
+		"@oh-my-pi/pi-tui": "*",
+		"@oh-my-pi/pi-utils": "*"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "latest",
@@ -43,6 +45,7 @@
 		"@oh-my-pi/pi-agent-core": "latest",
 		"@oh-my-pi/pi-coding-agent": "latest",
 		"@oh-my-pi/pi-tui": "latest",
+		"@oh-my-pi/pi-utils": "latest",
 		"@types/bun": "latest",
 		"typescript": "latest"
 	}

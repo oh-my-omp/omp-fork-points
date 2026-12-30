@@ -1,0 +1,3 @@
+.sf-note-mark:has(+ .sf-note-badge:is([aria-label*="Fork at this reply"], [aria-label*="从这条回复分叉"], [title*="Fork at this reply"], [title*="从这条回复分叉"])) {
+	visibility: hidden;
+}

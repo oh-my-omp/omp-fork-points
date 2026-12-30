@@ -1,0 +1,7 @@
+schema = 1
+id = "omp-fork-points"
+name = "Fork Points"
+version = "0.2.0"
+description = "Fork buttons on the follow-ups an omp reply proposes."
+window = "window.luau"
+styles = ["fork-points.css"]

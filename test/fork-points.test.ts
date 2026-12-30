@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { SessionManager } from "@oh-my-pi/pi-coding-agent/session/session-manager";
-import { lastReplyForkPoints } from "../index.ts";
+import { findForkPoint } from "../index.ts";
 import { cutSession, launchCommand } from "../src/launch.ts";
 import { parseForkPoints } from "../src/marker.ts";
 
@@ -58,17 +58,21 @@ test("a cut keeps the history through the marked reply and leaves the source alo
 		});
 	source.appendMessage({ role: "user", content: "first question", timestamp: Date.now() });
 	reply(block("- next"));
-	const details = lastReplyForkPoints(source.getBranch());
 	source.appendMessage({ role: "user", content: "later question", timestamp: Date.now() });
 	reply("later answer");
+	reply(block("- newer one\n- newer two"));
+	expect(findForkPoint(source.getBranch(), { repliesAfter: 0, item: 1 })?.direction).toBe("newer two");
+	expect(findForkPoint(source.getBranch(), { repliesAfter: 0, item: 2 })).toBeUndefined();
+	expect(findForkPoint(source.getBranch(), { repliesAfter: 2, item: 0 })).toBeUndefined();
+	const point = findForkPoint(source.getBranch(), { repliesAfter: 1, item: 0 });
 	await source.flush();
 	const file = source.getSessionFile();
-	if (file === undefined || details === undefined) throw new Error("the fixture session has no file or fork point");
+	if (file === undefined || point === undefined) throw new Error("the fixture session has no file or fork point");
 	const before = await readFile(file, "utf8");
 
-	const cut = await readFile(await cutSession(file, details.entryId), "utf8");
+	const cut = await readFile(await cutSession(file, point.entryId), "utf8");
 
-	expect(details.items).toEqual(["next"]);
+	expect(point.direction).toBe("next");
 	expect(cut).toContain("first question");
 	expect(cut).toContain("<!-- /fork -->");
 	expect(cut).not.toContain("later question");

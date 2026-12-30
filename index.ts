@@ -1,4 +1,3 @@
-import { z } from "@oh-my-pi/omptype/zod";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 import type { SessionEntry } from "@oh-my-pi/pi-coding-agent/session/session-entries";
 import { jsx, nativeRendering } from "@oh-my-pi/pi-tui";
@@ -7,11 +6,10 @@ import { tr } from "./omomp-shared/i18n.ts";
 import { GUIDANCE } from "./src/guidance.ts";
 import { openFork, ternPane } from "./src/launch.ts";
 import { parseForkPoints } from "./src/marker.ts";
-import { forkList } from "./src/view.ts";
+import { type ForkTarget, relay } from "./src/relay.ts";
+import { installTernPlugin } from "./src/tern-plugin-install.ts";
 
-export const ROW_TYPE = "omp-fork-points";
-
-const detailsSchema = z.object({ entryId: z.string(), items: z.array(z.string()) });
+const NAME = "omp-fork-points";
 
 function active(ctx: ExtensionContext): boolean {
 	return ctx.agent.kind === "main" && ctx.mode === "tui" && nativeRendering() && ternPane(process.env) !== undefined;
@@ -21,49 +19,58 @@ function wanted(ctx: ExtensionContext): Delta {
 	return active(ctx) ? { kind: "text", body: GUIDANCE } : { kind: "none" };
 }
 
-export function lastReplyForkPoints(branch: readonly SessionEntry[]): z.infer<typeof detailsSchema> | undefined {
+export function findForkPoint(
+	branch: readonly SessionEntry[],
+	target: ForkTarget,
+): { readonly entryId: string; readonly direction: string } | undefined {
+	let remaining = target.repliesAfter;
 	for (let index = branch.length - 1; index >= 0; index--) {
 		const entry = branch[index];
-		if (entry?.type !== "message") continue;
-		if (entry.message.role !== "assistant") return undefined;
+		if (entry?.type !== "message" || entry.message.role !== "assistant") continue;
 		const text = entry.message.content.findLast((part) => part.type === "text");
 		const items = text?.type === "text" ? parseForkPoints(text.text) : [];
-		return items.length === 0 ? undefined : { entryId: entry.id, items: [...items] };
+		if (items.length === 0) continue;
+		if (remaining > 0) {
+			remaining--;
+			continue;
+		}
+		const direction = items[target.item];
+		return direction === undefined ? undefined : { entryId: entry.id, direction };
 	}
 	return undefined;
 }
 
 export default function ompForkPoints(pi: ExtensionAPI): void {
-	const deltas = createDeltaStream("omp-fork-points/guidance");
-	let main: ExtensionContext | undefined;
+	const deltas = createDeltaStream(`${NAME}/guidance`);
 
-	async function fork(entryId: string, direction: string): Promise<void> {
-		const ctx = main;
-		if (ctx === undefined) return;
+	function report(ctx: ExtensionContext, message: string, error: unknown): void {
+		const reason = error instanceof Error ? error.message : String(error);
+		pi.logger.warn(message, { error: reason });
+		ctx.ui.notify(tr(`Fork buttons: ${reason}`, `分叉按钮：${reason}`), "error");
+	}
+
+	async function fork(ctx: ExtensionContext, target: ForkTarget): Promise<void> {
 		try {
 			const tern = ternPane(process.env);
 			const sessionFile = ctx.sessionManager.getSessionFile();
 			if (tern === undefined || sessionFile === undefined) throw new Error("no Tern pane or saved session");
-			await openFork(tern, { sessionFile, entryId, direction, cwd: ctx.cwd });
+			const point = findForkPoint(ctx.sessionManager.getBranch(), target);
+			if (point === undefined) throw new Error("the follow-up is not in this session");
+			await openFork(tern, { sessionFile, ...point, cwd: ctx.cwd });
 		} catch (error) {
-			const reason = error instanceof Error ? error.message : String(error);
-			pi.logger.warn("omp-fork-points could not open the fork", { error: reason });
-			ctx.ui.notify(tr(`Could not open the fork: ${reason}`, `无法打开分叉：${reason}`), "error");
+			report(ctx, "omp-fork-points could not open the fork", error);
 		}
 	}
 
-	pi.registerMessageRenderer(ROW_TYPE, (message) => {
-		const details = detailsSchema.safeParse(message.details);
-		if (!details.success || !nativeRendering()) return jsx("col", { hidden: true });
-		return forkList(details.data.items, (direction) => void fork(details.data.entryId, direction));
-	});
+	function start(ctx: ExtensionContext): void {
+		if (!active(ctx)) return;
+		ctx.ui.setWidget(NAME, () => relay((target) => void fork(ctx, target)));
+		installTernPlugin().catch((error) => report(ctx, "omp-fork-points could not install its Tern plugin", error));
+	}
 
-	pi.on("session_start", (_event, ctx) => {
-		if (ctx.agent.kind === "main") main = ctx;
-	});
-	pi.on("session_switch", (_event, ctx) => {
-		if (ctx.agent.kind === "main") main = ctx;
-	});
+	pi.registerMessageRenderer(NAME, () => jsx("col", { hidden: true }));
+	pi.on("session_start", (_event, ctx) => start(ctx));
+	pi.on("session_switch", (_event, ctx) => start(ctx));
 	pi.on("turn_start", () => {
 		deltas.turnStarted();
 	});
@@ -72,10 +79,4 @@ export default function ompForkPoints(pi: ExtensionAPI): void {
 		return deltas.atPrompt(ctx, wanted(ctx));
 	});
 	pi.on("tool_result", (_event, ctx) => deltas.afterTools(ctx, wanted(ctx)));
-	pi.on("agent_end", (event, ctx) => {
-		if (event.willContinue === true || !active(ctx)) return;
-		const details = lastReplyForkPoints(ctx.sessionManager.getBranch());
-		if (details === undefined) return;
-		pi.sendMessage({ customType: ROW_TYPE, content: "", display: true, details, excludeFromContext: true }, { deliverAs: "nextTurn" });
-	});
 }
